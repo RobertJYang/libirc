@@ -1,0 +1,13 @@
+*.o
+*.a
+*.so
+*.dSYM
+.DS_Store
+.vscode
+.clangd
+bin
+libs
+tools
+build
+boost_src
+boost
