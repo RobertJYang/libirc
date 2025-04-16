@@ -8,18 +8,18 @@
 // MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 // See the Mulan PSL v2 for more details.
 //
-// Description: 实现kvm客户端认证
-#ifndef KVM_CLIENT_LOGIN_HPP
-#define KVM_CLIENT_LOGIN_HPP
+// Description: 实现kvm客户端认证提供删除会话的能力
+#pragma once
 
-#include <string>
-#include <boost/beast/http.hpp>
+#include "base_http.hpp"
 
-class ClientAuthentication {
+class DeleteSession : public ClientBaseHttp {
 public:
-    std::string getSessionFromWeb(const std::string& host, const int port, const std::string& body);
+    explicit DeleteSession(const char* userName, const char* passWord);
+    ~DeleteSession() override;
 
-    std::string getReqBody(const std::string& user_name, const std::string& passWord, const std::string& kvmMode);
+    // 取得请求体body
+    std::string GetReqBody();
+    // 删除会话，在调用该函数前，需要先调用SetUri方法，该方法在基类实现
+    bool DeleteSessionFromWeb(const char* host, const char* port, const char* body);
 };
-
-#endif

@@ -1,4 +1,6 @@
-cmake_minimum_required(VERSION 3.27)
+cmake_minimum_required(VERSION 3.15)
+#cmake_policy(SET CMP0144 OLD)
+#cmake_policy(SET CMP0167 OLD)
 # 项目名称、版本和默认使用C++语言
 project(libirc)
 
@@ -7,7 +9,9 @@ set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options("$<$<C_COMPILER_ID:MSVC>:/utf-8>")
 add_compile_options("$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
-add_definitions(-D_WIN32_WINNT=0x0A00)
+if(WIN32)
+    add_definitions(-D_WIN32_WINNT=0x0A00)
+endif()
 
 # 设置各类项目路径
 set(CMAKE_BINARY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build")
@@ -39,6 +43,9 @@ if (NOT DEFINED BOOST_ROOT)
             string(STRIP "${key}" key)
             string(REGEX REPLACE "^\"(.*)\"$" "\\1" value "${value}")
             string(STRIP "${value}" value)
+            if(key STREQUAL "OPENSSL_ROOT_DIR")
+                set(OPENSSL_ROOT_DIR "${value}")
+            endif()
             if(key STREQUAL "OPENSSL_INC")
                 set(OPENSSL_INC_DIR "${value}")
             endif()
@@ -49,7 +56,8 @@ if (NOT DEFINED BOOST_ROOT)
     endforeach()
 endif()
 set(BOOST_NO_SYSTEM_PATHS ON)
-cmake_policy(SET CMP0167 OLD)
+set(BOOST_INC_DIR ${BOOST_ROOT})
+set(BOOST_LIB_DIR ${BOOST_ROOT}\\lib)
 
 # 查找Boost库，指定需要的组件
 find_package(Boost REQUIRED)
@@ -57,15 +65,16 @@ find_package(Openssl REQUIRED COMPONENTS crypto ssl)
 
 # 输出 Boost 的相关信息
 message("Boost version: ${Boost_VERSION}")
-message("Boost_INCLUDE_DIRS: ${Boost_INCLUDE_DIRS}")
-message("Boost_LIBRARY_DIRS: ${Boost_LIBRARY_DIRS}")
+message("OPENSSL_ROOT_DIR: ${OPENSSL_ROOT_DIR}")
+message("BOOST_INC_DIR: ${BOOST_INC_DIR}")
+message("BOOST_LIB_DIR: ${BOOST_LIB_DIR}")
 message("OPENSSL_INC_DIR: ${OPENSSL_INC_DIR}")
 message("OPENSSL_LIB_DIR: ${OPENSSL_LIB_DIR}") 
 # 包含头文件目录
-include_directories(${Boost_INCLUDE_DIRS} ${OPENSSL_INC_DIR})
+include_directories(${BOOST_INC_DIR} ${OPENSSL_INC_DIR})
 
 # 链接库目录
-link_directories(${Boost_LIBRARY_DIRS} ${OPENSSL_LIB_DIR})
+link_directories(${BOOST_LIB_DIR} ${OPENSSL_LIB_DIR})
 
 # 添加api代码路径
 add_subdirectory(src)
