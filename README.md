@@ -10,7 +10,7 @@ Integrated-remote-console client libraries
 ``
     部署完环境，按照实际的路径修改配置config.ini；
     将boost源码解压到.\boost_src目录，确保解压后目录存在.\boost_src\bootstrap.bat；
-    然后执行init.bat即可；
+    然后执行build.bat即可；
     测试工具的可执行文件在bin目录里面；
     我们提供的API会以静态库形式，在libs目录下生成。
 ``
