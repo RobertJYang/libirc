@@ -15,27 +15,28 @@
 #include "base_http.hpp"
 
 using HttpSuccInfo = struct {
-    const char* title;
-    const char* sessionId;
-    const char* token;
-    std::int64_t kvmPort;
+    std::string title;
+    char* sessionId;
+    char* token;
     std::string kvmIp;
+    std::int64_t kvmPort;
     std::vector<std::string> privilege;
 };
 
 class ClientAuthentication : public ClientBaseHttp {
 
 public:
-    explicit ClientAuthentication(const char* userName, const char* passWord);
+    explicit ClientAuthentication();
     ~ClientAuthentication() override;
 
     // 取得请求体body
-    std::string GetReqBody(const char* kvmMode);
+    void GetReqBody(boost::string_view userName, const char* passWord, boost::string_view kvmMode);
     // 创建会话
-    bool CreateSessionFromWeb(const char* host, const char* port, const char* body);
+    bool CreateSessionFromWeb(boost::string_view host, boost::string_view port, boost::string_view userName,
+        const char* passWord);
     HttpSuccInfo GetSuccInfo();
-    const char* GetToken();
-    const char* GetSessionId();
+    boost::string_view GetToken();
+    boost::string_view GetSessionId();
 
 private:
     void ParseSuccInfo() override;
@@ -43,6 +44,7 @@ private:
 
 private:
     HttpSuccInfo succRes_;
-    const char* lastSuccToken_;
-    const char* lastSuccSessionId_;
+    // 记录最后一次成功创建会话的session信息，删除会话时使用
+    char* lastSuccToken_;
+    char* lastSuccSessionId_;
 };

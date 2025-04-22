@@ -8,31 +8,39 @@
 // MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 // See the Mulan PSL v2 for more details.
 //
- // Description: 实现kvm客户端认证管理
+// Description: 实现kvm客户端认证管理
 
 #pragma once
 
 #include <boost/variant.hpp>
+#include "boost/utility/string_view_fwd.hpp"
 #include "create_session.hpp"
 #include "delete_session.hpp"
 using HttpResInfo = boost::variant<HttpSuccInfo, HttpFailInfo>;
 
 class AuthenticationManager final{
 public:
-    explicit AuthenticationManager(const char* host, const char* port, const char* user_name, const char* passWord);
+    explicit AuthenticationManager();
     virtual ~AuthenticationManager() final;
-    bool HttpCreateSession(const char* kvmMode);
+    bool HttpCreateSession(boost::string_view host, boost::string_view port, boost::string_view userName,
+        const char* passWord, boost::string_view kvmMode);
+    bool HttpDeleteSession(boost::string_view host, boost::string_view port, boost::string_view userName,
+        const char* passWord);
+    // 异常回调时会被调用
     bool HttpDeleteSession();
     // 获取创建会话的http请求的返回body详情
     HttpResInfo GetCreateSessionResultInfo();
     boost::beast::http::status GetCreateStatus();
     boost::beast::http::status GetDeleteStatus();
     // 获得会话的token，如果没有会话，则返回""
-    const char* GetSessionToken();
+    boost::string_view GetSessionToken();
 
 private:
-    const char* host_;
-    const char* port_;
     ClientAuthentication* authSessionCreator_;
     DeleteSession* sessionDeleter_;
+    // 记录供调用bool HttpDeleteSession()时使用
+    std::string host_;
+    std::string port_;
+    std::string userName_;
+    char* passWord_;
 };

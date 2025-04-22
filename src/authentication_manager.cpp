@@ -11,12 +11,11 @@
 // Description: 实现kvm客户端认证管理
 
 #include <stdexcept>
+#include "string_tools.hpp"
 #include "authentication_manager.hpp"
 
-AuthenticationManager::AuthenticationManager(const char* host, const char* port, const char* user_name,
-    const char* passWord): host_(host), port_(port)
-    , authSessionCreator_(new ClientAuthentication(user_name, passWord))
-    , sessionDeleter_(new DeleteSession(user_name, passWord))
+AuthenticationManager::AuthenticationManager(): authSessionCreator_(new ClientAuthentication())
+    , sessionDeleter_(new DeleteSession()), host_(""), port_(""), userName_(""), passWord_(nullptr)
 {
 }
 
@@ -24,53 +23,61 @@ AuthenticationManager::~AuthenticationManager()
 {
     delete sessionDeleter_;
     delete authSessionCreator_;
+    DeleteCharArray(passWord_);
 }
 
-bool AuthenticationManager::HttpCreateSession(const char* kvmMode)
+bool AuthenticationManager::HttpCreateSession(boost::string_view host, boost::string_view port,
+    boost::string_view userName, const char* passWord, boost::string_view kvmMode)
 {
     try {
-        std::string body = authSessionCreator_->GetReqBody(kvmMode);
-        return authSessionCreator_->CreateSessionFromWeb(host_, port_, body.c_str());
+        // 提供不带参数的HttpDeleteSession重载使用， 该重载会被异常处理时调用
+        host_ = host.data();
+        port_ = port.data();
+        userName_ = userName.data();
+        SafeStringUpdate(passWord_, passWord);
+
+        authSessionCreator_->GetReqBody(userName, passWord, kvmMode);
+        return authSessionCreator_->CreateSessionFromWeb(host, port, userName, passWord);
     } catch (...) {
         throw;
     }
 }
 
-bool AuthenticationManager::HttpDeleteSession()
+bool AuthenticationManager::HttpDeleteSession(boost::string_view host, boost::string_view port,
+    boost::string_view userName, const char* passWord)
 {
     using status = boost::beast::http::status;
     try {
         auto res = authSessionCreator_->GetCallStatus();
         if (res == status::unknown) {
-            const char* errMsg = "Need to create a session first";
-            throw std::logic_error(errMsg);
+            boost::string_view errMsg = "Need to create a session first";
+            throw std::logic_error(errMsg.data());
         }
         if (res != status::ok && res != status::created && res != status::accepted && res != status::bad_request) {
-            const char* errMsg = "No session can delete";
-            throw std::logic_error(errMsg);
+            boost::string_view errMsg = "No session can delete";
+            throw std::logic_error(errMsg.data());
         }
         if (res == status::bad_request) {
             auto info = GetCreateSessionResultInfo();
             const HttpFailInfo* pFailType = boost::get<HttpFailInfo>(&info);
-            if (strcmp(pFailType->errorCode, "SessionModeIsExclusive") != 0) {
-                throw std::logic_error(pFailType->errorCode);
+            if (pFailType->errorCode != "SessionModeIsExclusive") {
+                throw std::logic_error(pFailType->errorCode.c_str());
             }
         }
         auto sessionId = authSessionCreator_->GetSessionId();
         // 别人创建的会话，自己取不到sessionId，是不能删除的
-        if (strcmp(sessionId, "") == 0) {
-            const char* errMsg = "The current session was not created by oneself";
-            throw std::logic_error(errMsg);
+        if (sessionId == "") {
+            boost::string_view errMsg = "The current session was not created by oneself";
+            throw std::logic_error(errMsg.data());
         }
-        std::string deleteUri = "/redfish/v1/SessionService/Sessions/";
-        deleteUri.append(sessionId);
-        sessionDeleter_->SetUri(deleteUri.c_str());
-        std::string body = sessionDeleter_->GetReqBody();
-        auto result = sessionDeleter_->DeleteSessionFromWeb(host_, port_, body.c_str());
+        const char* deleteUri = SafeStrCat("/redfish/v1/SessionService/Sessions/", sessionId.data());
+        sessionDeleter_->SetUri(deleteUri);
+        sessionDeleter_->GetReqBody(userName, passWord);
+        auto result = sessionDeleter_->DeleteSessionFromWeb(host, port, userName, passWord);
 
         if (!result) {
-            const char* errMsg = "HTTP request returns failure without exception";
-            throw std::logic_error(errMsg);
+            boost::string_view errMsg = "HTTP request returns failure without exception";
+            throw std::logic_error(errMsg.data());
         }
         // 删除会话后，把原会话的信息重置
         authSessionCreator_->ResetHttpCall();
@@ -78,6 +85,14 @@ bool AuthenticationManager::HttpDeleteSession()
     } catch (...) {
         throw;
     }
+}
+
+bool AuthenticationManager::HttpDeleteSession()
+{
+    if (host_ == "" || port_ == "" || userName_ == "" || passWord_ == nullptr) {
+        return false;
+    }
+    return HttpDeleteSession(host_.c_str(), port_.c_str(), userName_.c_str(), passWord_);
 }
 
 HttpResInfo AuthenticationManager::GetCreateSessionResultInfo()
@@ -104,7 +119,7 @@ boost::beast::http::status AuthenticationManager::GetDeleteStatus()
     return sessionDeleter_->GetCallStatus();
 }
 
-const char* AuthenticationManager::GetSessionToken()
+boost::string_view AuthenticationManager::GetSessionToken()
 {
     using status = boost::beast::http::status;
     try {
@@ -118,7 +133,7 @@ const char* AuthenticationManager::GetSessionToken()
         if (res == status::bad_request) {
             auto info = GetCreateSessionResultInfo();
             const HttpFailInfo* pFailType = boost::get<HttpFailInfo>(&info);
-            if (strcmp(pFailType->errorCode, "SessionModeIsExclusive") != 0) {
+            if (pFailType->errorCode != "SessionModeIsExclusive") {
                 return "";
             }
         }
