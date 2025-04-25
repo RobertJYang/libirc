@@ -12,31 +12,31 @@
 
 #include "delete_session.hpp"
 
-DeleteSession::DeleteSession(const char* userName, const char* passWord): ClientBaseHttp(userName, passWord)
+DeleteSession::DeleteSession(): ClientBaseHttp()
 {
     ResetHttpCall();
 }
 
 DeleteSession::~DeleteSession() {}
 
-std::string DeleteSession::GetReqBody()
+void DeleteSession::GetReqBody(boost::string_view userName, const char* passWord)
 {
     try {
         boost::json::object obj_body;
-        obj_body["UserName"] = userName_;
-        obj_body["Password"] = passWord_;
+        obj_body["UserName"] = userName;
+        obj_body["Password"] = passWord;
         boost::json::value json_body(obj_body);
-        std::string body = boost::json::serialize(json_body);
-        return body;
+        SetBody(boost::json::serialize(json_body).c_str());
     } catch (...) {
         throw;
     }
 }
 
-bool DeleteSession::DeleteSessionFromWeb(const char* host, const char* port, const char* body)
+bool DeleteSession::DeleteSessionFromWeb(boost::string_view host, boost::string_view port, boost::string_view userName,
+    const char* passWord)
 {
     try {
-        return ClientBaseHttp::Call(host, port, body, boost::beast::http::verb::delete_);
+        return ClientBaseHttp::Call(host, port, userName, passWord, boost::beast::http::verb::delete_);
     } catch (...) {
         throw;
     }

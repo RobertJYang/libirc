@@ -11,7 +11,6 @@
 // Description: 实现kvm客户端http协议的基类
 #pragma once
 
-#include <string>
 #include <boost/beast/http.hpp>
 #include <boost/asio.hpp>
 #include <boost/asio/ssl.hpp>
@@ -25,52 +24,50 @@
 #include "boost/asio/ip/tcp.hpp"
 
 using HttpFailInfo = struct {
-    const char* errorCode;
-    const char* message;
+    std::string errorCode;
+    std::string message;
 };
 
 class ClientBaseHttp {
 public:
-    explicit ClientBaseHttp(const char* userName, const char* passWord);
-    explicit ClientBaseHttp(const char* userName, const char* passWord, const char* uri);
+    explicit ClientBaseHttp();
+    explicit ClientBaseHttp(boost::string_view uri);
     virtual ~ClientBaseHttp();
     // http协议处理的模板方法，派生类中可以直接调用这个方法实现http请求
-    bool Call(const char* host, const char* port, const char* body, boost::beast::http::verb httpMethod);
+    bool Call(boost::string_view host, boost::string_view port, boost::string_view userName, const char* passWord,
+        boost::beast::http::verb httpMethod);
     // 在发起Call之前，需要确保调用该函数正确设置uri_
-    void SetUri(const char* uri);
+    void SetUri(boost::string_view uri);
     // 获得HTTP调用的结果
     boost::beast::http::status GetCallStatus();
     // 获得HTTP调用失败的响应体信息
     virtual HttpFailInfo GetFailInfo();
     // 重置记录响应的成员变量。
     void ResetHttpCall();
+    void SetBody(boost::string_view body);
 
 private:
-    boost::beast::http::request<boost::beast::http::string_body> GetRequest(const char* host, const char* body,
-        boost::beast::http::verb httpMethod);
-    void CloseStream();
-    boost::json::value GetErrorArray(const boost::json::object* obj, const char* cmpKey);
-    void ParseErrorCode(const boost::json::object& error_obj);
+    boost::beast::http::request<boost::beast::http::string_body> GetRequest(boost::string_view host,
+        boost::string_view userName, const char* passWord, boost::beast::http::verb httpMethod);
+    void CloseStream(boost::asio::ssl::stream<boost::asio::ip::tcp::socket>& stream);
+    boost::json::value GetErrorArray(const boost::json::object& obj, boost::string_view cmpKey);
+    void ParseErrorCode(const boost::json::object& errorObj);
     void ParseErrorCodeArray(const boost::json::array& arr);
     void ParseErrorInfo();
     virtual void ParseSuccInfo();
     // 解析响应体的模板方法，其中ParseSuccInfo需要在派生类中实现
     void ParseResponse(const boost::beast::http::response<boost::beast::http::dynamic_body>& res);
     void ResetFailRes();
-    std::string GetEncodeAuth();
+    char* GetEncodeAuth(boost::string_view userName, const char* passWord);
     virtual void ResetSuccRes();
 
 protected:
-    const char* uri_;
-    boost::asio::io_context ioc_;
-    boost::asio::ssl::context ctx_;
-    boost::asio::ssl::stream<boost::asio::ip::tcp::socket> stream_;
+    std::string uri_;
+    char* body_;
+    boost::json::object resObj_;
     // 请求失败常见的error信息有error_code与message，所以放基类
     // 而请求成功，响应体不确定，所以放派生类中声明
-    boost::json::object* resObj_;
     HttpFailInfo failRes_;
     // http请求响应状态，如：200是请求成功
     boost::beast::http::status httpResult_;
-    const char* userName_;
-    const char* passWord_;
 };

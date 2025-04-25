@@ -9,26 +9,38 @@
 // See the Mulan PSL v2 for more details.
 //
 // Description: 实现kvm客户端认证
+#include "string_tools.hpp"
 #include "base_http.hpp"
 
-ClientBaseHttp::ClientBaseHttp(const char* userName, const char* passWord)
-    : ctx_ { boost::asio::ssl::context::tlsv13_client }, stream_(ioc_, ctx_), failRes_({})
-    , userName_(userName), passWord_(passWord) {
-    // 默认加载系统证书
-    ctx_.set_default_verify_paths();
+ClientBaseHttp::ClientBaseHttp() : uri_(""), body_(nullptr),
+    resObj_(NULL), failRes_({"",""}), httpResult_(boost::beast::http::status::unknown)
+{
     ResetHttpCall();
 }
 
-ClientBaseHttp::ClientBaseHttp(const char* userName, const char* passWord, const char* uri)
-    : uri_(uri), ctx_ { boost::asio::ssl::context::tlsv13_client }, stream_(ioc_, ctx_), resObj_(NULL),
-    failRes_({}), httpResult_(boost::beast::http::status::unknown), userName_(userName), passWord_(passWord) {
-    ctx_.set_default_verify_paths();
+ClientBaseHttp::ClientBaseHttp(boost::string_view uri) : uri_(uri), body_(nullptr),
+    resObj_(NULL), failRes_({"",""}), httpResult_(boost::beast::http::status::unknown)
+{
     ResetHttpCall();
 }
 
-ClientBaseHttp::~ClientBaseHttp() {}
+ClientBaseHttp::~ClientBaseHttp()
+{
+    DeleteCharArray(body_);
+    ResetHttpCall();
+}
 
-bool ClientBaseHttp::Call(const char* host, const char* port, const char* body, boost::beast::http::verb httpMethod)
+void ClientBaseHttp::SetBody(boost::string_view body)
+{
+    try {
+        SafeStringUpdate(body_, body.data());
+    } catch (...) {
+        throw;
+    }
+}
+
+bool ClientBaseHttp::Call(boost::string_view host, boost::string_view port, boost::string_view userName,
+    const char* passWord, boost::beast::http::verb httpMethod)
 {
     // 一个基于boost的使用TLS通信的HTTP请求过程
     // 该过程作为模板方法
@@ -36,64 +48,67 @@ bool ClientBaseHttp::Call(const char* host, const char* port, const char* body, 
         // 每次请求先重置派生类中用于存放响应体信息的成员变量
         ResetHttpCall();
         // 创建HTTP请求
-        boost::beast::http::request<boost::beast::http::string_body> req = GetRequest(host, body, httpMethod);
+        boost::beast::http::request<boost::beast::http::string_body> req = GetRequest(host, userName, passWord,
+            httpMethod);
+        boost::asio::io_context ioc;
+        boost::asio::ssl::context ctx { boost::asio::ssl::context::tlsv13_client };
+        ctx.set_default_verify_paths();
+        boost::asio::ssl::stream<boost::asio::ip::tcp::socket> stream(ioc, ctx);
         // 创建TCP域名解析器
-        boost::asio::ip::tcp::resolver resolver(ioc_);
+        boost::asio::ip::tcp::resolver resolver(ioc);
         // 解析域名
-        auto const results = resolver.resolve(host, port);
+        auto const results = resolver.resolve(host.to_string(), port.to_string());
         // asio的异步连接
-        boost::asio::connect(stream_.next_layer(), results.begin(), results.end());
+        boost::asio::connect(stream.next_layer(), results.begin(), results.end());
         // ssl握手
-        stream_.handshake(boost::asio::ssl::stream_base::client);
+        stream.handshake(boost::asio::ssl::stream_base::client);
         // 发送请求
-        boost::beast::http::write(stream_, req);
+        boost::beast::http::write(stream, req);
         // 接收响应
         boost::beast::flat_buffer buffer;
         boost::beast::http::response<boost::beast::http::dynamic_body> res;
-        boost::beast::http::read(stream_, buffer, res);
+        boost::beast::http::read(stream, buffer, res);
         // 关闭SSL层，断开连接
-        CloseStream();
+        CloseStream(stream);
         // 解析响应体
         ParseResponse(res);
+        DeleteCharArray(body_);
         return true;
     } catch (...) {
         throw;
     }
 }
 
-std::string ClientBaseHttp::GetEncodeAuth()
+char* ClientBaseHttp::GetEncodeAuth(boost::string_view userName, const char* passWord)
 {
     try {
-        std::string authStr = "";
-        authStr.append(userName_);
-        authStr.append(":");
-        authStr.append(passWord_);
-        std::string dest;
-        dest.resize(boost::beast::detail::base64::encoded_size(authStr.size()));
-        dest.resize(boost::beast::detail::base64::encode(&dest[0], authStr.data(),
-            authStr.size()));
-        std::string auth = "Basic " + dest;
-        return auth;
+        char* authStr = DeepCopyCstr(userName.data());
+        SafeStringUpdate(authStr, SafeStrCat(authStr, ":"));
+        SafeStringUpdate(authStr, SafeStrCat(authStr, passWord));
+        char dest[512];
+        boost::beast::detail::base64::encode(&dest[0], authStr, strlen(authStr));
+        SafeStringUpdate(authStr, SafeStrCat("Basic ", dest));
+        return authStr;
     } catch (...) {
         throw;
     }
 }
 
-boost::beast::http::request<boost::beast::http::string_body> ClientBaseHttp::GetRequest(const char* host,
-    const char* body, boost::beast::http::verb httpMethod)
+boost::beast::http::request<boost::beast::http::string_body> ClientBaseHttp::GetRequest(boost::string_view host,
+    boost::string_view userName, const char* passWord, boost::beast::http::verb httpMethod)
 {
     try {
         boost::beast::http::request<boost::beast::http::string_body> req
         {
-            httpMethod, uri_,
-            11
+            httpMethod, uri_, 11
         };
         req.set(boost::beast::http::field::host, host);
         req.set(boost::beast::http::field::user_agent, BOOST_BEAST_VERSION_STRING);
         req.set(boost::beast::http::field::content_type, "application/json");
-        std::string auth = GetEncodeAuth();
-        req.set(boost::beast::http::field::authorization, auth.c_str());
-        req.body() = body;
+        char* auth = GetEncodeAuth(userName, passWord);
+        req.set(boost::beast::http::field::authorization, auth);
+        DeleteCharArray(auth);
+        req.body() = body_;
         req.prepare_payload();
         return req;
     } catch (...) {
@@ -101,12 +116,12 @@ boost::beast::http::request<boost::beast::http::string_body> ClientBaseHttp::Get
     }
 }
 
-void ClientBaseHttp::CloseStream()
+void ClientBaseHttp::CloseStream(boost::asio::ssl::stream<boost::asio::ip::tcp::socket>& stream)
 {
     try {
         boost::system::error_code shutdown_ec, close_ec;
-        auto shutdown_err = stream_.shutdown(shutdown_ec);
-        auto close_err = stream_.next_layer().close(close_ec);
+        auto shutdown_err = stream.shutdown(shutdown_ec);
+        auto close_err = stream.next_layer().close(close_ec);
         if (shutdown_err != boost::asio::error::eof && shutdown_err != boost::asio::ssl::error::stream_truncated) {
             throw shutdown_err;
         }
@@ -118,17 +133,17 @@ void ClientBaseHttp::CloseStream()
     }
 }
 
-boost::json::value ClientBaseHttp::GetErrorArray(const boost::json::object* obj, const char* cmpKey)
+boost::json::value ClientBaseHttp::GetErrorArray(const boost::json::object& obj, boost::string_view cmpKey)
 {
     try {
         auto errRes = boost::json::string{""};
-        if (!obj) {
+        if (obj == NULL) {
             return errRes;
         }
-        for (const auto& kv : *obj) {
-            auto key = kv.key_c_str();
+        for (const auto& kv : obj) {
+            auto key = kv.key();
             boost::json::value val = kv.value();
-            if (strcmp(key, cmpKey) == 0) {
+            if (key == cmpKey) {
                 return val;
             }
         }
@@ -138,17 +153,17 @@ boost::json::value ClientBaseHttp::GetErrorArray(const boost::json::object* obj,
     }
 }
 
-void ClientBaseHttp::ParseErrorCode(const boost::json::object& error_obj)
+void ClientBaseHttp::ParseErrorCode(const boost::json::object& errorObj)
 {
     try {
-        for (const auto& error_info : error_obj) {
-            auto info_key = error_info.key_c_str();
-            auto info_val = error_info.value();
-            if (strcmp(info_key, "code") == 0) {
-                failRes_.errorCode = info_val.as_string().c_str();
+        for (const auto& errorInfo : errorObj) {
+            auto infoKey = errorInfo.key();
+            auto infoVal = errorInfo.value();
+            if (infoKey == "code") {
+                failRes_.errorCode = infoVal.as_string().c_str();
             }
-            if (strcmp(info_key, "message") == 0) {
-                failRes_.message = info_val.as_string().c_str();
+            if (infoKey == "message") {
+                failRes_.message = infoVal.as_string().c_str();
             }
         }
     } catch (...) {
@@ -186,27 +201,27 @@ void ClientBaseHttp::ParseErrorInfo()
     }
 }
 
-
 void ClientBaseHttp::ParseResponse(const boost::beast::http::response<boost::beast::http::dynamic_body>& res)
 {
     try {
         httpResult_ = res.result();
         std::string resBodyStr = buffers_to_string(res.body().data());
 
-        if (strcmp(resBodyStr.c_str(), "") == 0) {
-            const char* errMsg = "Response body is null";
-            throw std::logic_error(errMsg);
+        if (resBodyStr == "") {
+            boost::string_view errMsg = "Response body is null";
+            throw std::logic_error(errMsg.data());
         }
 
         boost::json::value resJson = boost::json::parse(resBodyStr);
-        resObj_ = &resJson.as_object();
+        resObj_ = resJson.as_object();
 
         if (httpResult_ == boost::beast::http::status::ok || httpResult_ == boost::beast::http::status::created) {
             ParseSuccInfo();
         } else {
             ParseErrorInfo();
         }
-
+        resBodyStr.erase();
+        resBodyStr.clear();
     } catch (...) {
         throw;
     }
@@ -226,11 +241,10 @@ void ClientBaseHttp::ResetHttpCall()
     ResetSuccRes();
 }
 
-void ClientBaseHttp::SetUri(const char* uri)
+void ClientBaseHttp::SetUri(boost::string_view uri)
 {
-    uri_ = uri;
+    uri_ = uri.data();
 }
-
 
 boost::beast::http::status ClientBaseHttp::GetCallStatus()
 {

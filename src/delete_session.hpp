@@ -15,11 +15,12 @@
 
 class DeleteSession : public ClientBaseHttp {
 public:
-    explicit DeleteSession(const char* userName, const char* passWord);
+    explicit DeleteSession();
     ~DeleteSession() override;
 
     // 取得请求体body
-    std::string GetReqBody();
+    void GetReqBody(boost::string_view userName, const char* passWord);
     // 删除会话，在调用该函数前，需要先调用SetUri方法，该方法在基类实现
-    bool DeleteSessionFromWeb(const char* host, const char* port, const char* body);
+    bool DeleteSessionFromWeb(boost::string_view host, boost::string_view port, boost::string_view userName,
+        const char* passWord);
 };
