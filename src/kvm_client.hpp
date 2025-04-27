@@ -30,6 +30,8 @@ public:
         const char* userName, const char* password, const char* kvmMode);
     int CloseKvm();
 
+    void RegisterMessageHandler(uint16_t cmdType, std::function<void(const std::vector<uint8_t>&)> handler);
+
 protected:
     void OnMessage(const std::string& message) override;
     void OnClose(const websocket::close_reason& cr) override;
@@ -39,12 +41,19 @@ private:
     std::function<void(const std::exception&)> errorHandler_;               // 错误处理回调函数
     std::function<void(const websocket::close_reason&)> closeHandler_;      // 会话关闭处理回调函数
     std::function<void(const std::string&)> logHandler_;                    // 日志处理回调函数
+    int KvmClient::CreateSession(const char* host, const char* port,
+        const char* userName, const char* password, const char* kvmMode);
     void ProcessConnectRsp(const std::vector<uint8_t>& body);
-    void ProcessImageData(const std::vector<uint8_t>& body);
     void LogMessage(const std::string& message);
+
+    std::mutex openKvmMutex_; // 防止 OpenKvm 重入
+    std::mutex connectRspMutex_; // 用于同步 OpenKvm 和 ProcessConnectRsp
+    std::condition_variable connectRspCv_; // 条件变量，用于等待 ProcessConnectRsp 的结果
+    int connectRsp_ = E_ERR; // 存储服务端返回的结果
 
     std::unique_ptr<AuthenticationManager> authManager_;
     bool isConnected_{false};  // 是否连接到KVM
+    std::unordered_map<uint16_t, std::function<void(const std::vector<uint8_t>&)>> messageHandlers_; // 消息处理函数容器
 };
 
 #endif  // KVM_CLIENT_HPP

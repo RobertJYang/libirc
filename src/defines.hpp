@@ -34,6 +34,7 @@ constexpr int E_INVALID_PARAM = 7;
 
 constexpr int E_ALREADY_CONNECTED = 8;
 constexpr int E_NOT_CONNECTED = 9;
+constexpr int E_TIMEOUT = 10;
 
 const std::map<std::string, int> ERROR_CODE_MAP = {
     {"AuthorizationFailed", E_AUTHORIZATION_FAILED},
@@ -119,5 +120,10 @@ enum WEBSOCKET_CLOSE_CODE : std::uint16_t {
 
 // 心跳包间隔时间
 constexpr int HEARTBEAT_INTERVAL = 5;
+
+// 响应超时时间
+constexpr int RESPONSE_TIMEOUT = 5;
+
+constexpr int INIT_RESPONSE_CODE = -1;
 
 #endif  // DEFINES_HPP

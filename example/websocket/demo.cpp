@@ -1,6 +1,7 @@
 #include <iostream>
 #include <string>
 #include "kvm_client.hpp"
+#include "image_process.hpp"
 
 char host[256], port[256], username[256], password[256], kvmMode[256];
 
@@ -48,6 +49,8 @@ int main() {
     kvmClient.SetCloseHandler([](const uint16_t& closeCode) {
         std::cout << "Connection closed. closeCode: " << closeCode << std::endl;
     });
+
+    ImageProcess imageProcess(kvmClient);
 
     bool isRunning = true;
     while (isRunning) {
