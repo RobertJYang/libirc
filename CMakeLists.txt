@@ -80,4 +80,4 @@ link_directories(${BOOST_LIB_DIR} ${OPENSSL_LIB_DIR})
 add_subdirectory(src)
 
 # 添加测试代码路径
-add_subdirectory(test)
+add_subdirectory(example)
