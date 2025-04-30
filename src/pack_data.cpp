@@ -28,3 +28,17 @@ std::vector<uint8_t> PackData::DisconnectKvm() {
 std::vector<uint8_t> PackData::KvmHeartBeat() {
     return kvmMsg_.Pack(CMD_HEARTBEAT_REQ_C, 0, std::vector<uint8_t>());
 }
+
+std::vector<uint8_t> PackData::GetBootOption() {
+    return kvmMsg_.Pack(CMD_GET_BOOT_OPTION_REQ_C, 0, std::vector<uint8_t>());
+}
+
+std::vector<uint8_t> PackData::SetBootOption(uint8_t option) {
+    std::vector<uint8_t> body = {option};
+    return kvmMsg_.Pack(CMD_SET_BOOT_OPTION_REQ_C, 0, body);
+}
+
+std::vector<uint8_t> PackData::PowerControl(uint8_t option) {
+    std::vector<uint8_t> body = {option};
+    return kvmMsg_.Pack(CMD_POWER_CONTROL_REQ_C, 0, body);
+}

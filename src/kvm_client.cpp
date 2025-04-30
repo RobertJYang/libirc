@@ -23,6 +23,18 @@ KvmClient::KvmClient() {
     RegisterMessageHandler(CMD_CONNECT_RSP_S, [this](const std::vector<uint8_t>& body) {
         ProcessConnectRsp(body);
     });
+
+    RegisterMessageHandler(CMD_GET_BOOT_OPTION_RSP_S, [this](const std::vector<uint8_t>& body) {
+        handleGetBootOptionRsp(body);
+    });
+
+    RegisterMessageHandler(CMD_SET_BOOT_OPTION_RSP_S, [this](const std::vector<uint8_t>& body) {
+        handleSetBootOptionRsp(body);
+    });
+
+    RegisterMessageHandler(CMD_POWER_CONTROL_RSP_S, [this](const std::vector<uint8_t>& body) {
+        handlePowerControlRsp(body);
+    });
 }
 
 KvmClient::~KvmClient() {
@@ -164,6 +176,153 @@ int KvmClient::CloseKvm() {
     LogMessage("Close KVM successfully.");
     return E_OK;
 }
+
+int KvmClient::GetBootOption(BootOption& option)
+{
+    if (!isConnected_) {
+        LogMessage("Get boot option failed, for not connected to KVM.");
+        return E_NOT_CONNECTED;
+    }
+
+    try {
+        // 发送连接请求后，等待服务端的响应
+        std::unique_lock<std::mutex> rspLock(getBootOptionMutex_);
+
+        getBootOptionRsp_ = 0xff; // 查询前置成无效值
+        PackData pack_data;
+        Send(pack_data.GetBootOption());
+        if (!getBootOptionCv_.wait_for(rspLock, std::chrono::seconds(RESPONSE_TIMEOUT),
+            [this]() { return getBootOptionRsp_ != 0xff; })) {
+            LogMessage("GetBootOption: Timeout waiting for response.");
+            return E_TIMEOUT;
+        }
+
+        if (getBootOptionRsp_ > BiosSetup) {
+            LogMessage("GetBootOption: Invalid response.");
+            return E_ERR;
+        }
+
+        option = static_cast<BootOption>(getBootOptionRsp_);
+        return E_OK;
+
+    } catch(const std::exception& e) {
+        LogMessage(std::string("Exception in GetBootOption: ") + e.what());
+        return E_ERR;
+    }
+}
+
+void KvmClient::handleGetBootOptionRsp(const std::vector<uint8_t>& body)
+{
+    if (body.size() != 1) {
+        LogMessage("GetBootOption: Invalid response size.");
+        getBootOptionRsp_ = E_ERR; // 失败设置为无效值
+        return;
+    }
+
+    uint8_t rspCode = body[0];
+    std::lock_guard<std::mutex> lock(getBootOptionMutex_);
+    getBootOptionRsp_ = rspCode; // 根据响应码设置结果
+    getBootOptionCv_.notify_one(); // 通知等待的线程
+}
+
+int KvmClient::SetBootOption(BootOption option)
+{
+    if (!isConnected_) {
+        LogMessage("Set boot option failed, for not connected to KVM.");
+        return E_NOT_CONNECTED;
+    }
+
+    try {
+        // 发送连接请求后，等待服务端的响应
+        std::unique_lock<std::mutex> rspLock(setBootOptionMutex_);
+
+        setBootOptionRsp_ = 0xff; // 查询前置成无效值
+        PackData pack_data;
+        uint8_t op = option;
+        Send(pack_data.SetBootOption(op));
+        if (!setBootOptionCv_.wait_for(rspLock, std::chrono::seconds(RESPONSE_TIMEOUT),
+            [this]() { return setBootOptionRsp_ != 0xff; })) {
+            LogMessage("SetBootOption: Timeout waiting for response.");
+            return E_TIMEOUT;
+        }
+
+        const int retCodeNoPriv = 2;
+        if (setBootOptionRsp_ == 0) {
+            return E_OK;
+        } else if (setBootOptionRsp_ == retCodeNoPriv) {
+            return E_INSUFFICIENT_PRIVILEGE;
+        } else {
+            return E_ERR;
+        }
+    } catch(const std::exception& e) {
+        LogMessage(std::string("Exception in SetBootOption: ") + e.what());
+        return E_ERR;
+    }
+}
+
+void KvmClient::handleSetBootOptionRsp(const std::vector<uint8_t>& body)
+{
+    if (body.size() != 1) {
+        LogMessage("SetBootOption: Invalid response size.");
+        getBootOptionRsp_ = E_ERR; // 失败设置为无效值
+        return;
+    }
+
+    uint8_t rspCode = body[0];
+    std::lock_guard<std::mutex> lock(setBootOptionMutex_);
+    setBootOptionRsp_ = rspCode; // 根据响应码设置结果
+    setBootOptionCv_.notify_one(); // 通知等待的线程
+}
+
+int KvmClient::PowerControl(PowerControlOption option)
+{
+    if (!isConnected_) {
+        LogMessage("Power control failed, for not connected to KVM.");
+        return E_NOT_CONNECTED;
+    }
+
+    try {
+        // 发送连接请求后，等待服务端的响应
+        std::unique_lock<std::mutex> rspLock(powerControlMutex_);
+
+        powerControlRsp_ = 0xff; // 查询前置成无效值
+        PackData pack_data;
+        uint8_t op = option;
+        Send(pack_data.PowerControl(op));
+        if (!powerControlCv_.wait_for(rspLock, std::chrono::seconds(RESPONSE_TIMEOUT),
+            [this]() { return powerControlRsp_ != 0xff; })) {
+            LogMessage("PowerControl: Timeout waiting for response.");
+            return E_TIMEOUT;
+        }
+
+        const int retCodeNoPriv = 2;
+        if (powerControlRsp_ == 0) {
+            return E_OK;
+        } else if (powerControlRsp_ == retCodeNoPriv) {
+            return E_INSUFFICIENT_PRIVILEGE;
+        } else {
+            return E_ERR;
+        }
+    } catch(const std::exception& e) {
+        LogMessage(std::string("Exception in SetBootOption: ") + e.what());
+        return E_ERR;
+    }
+}
+
+void KvmClient::handlePowerControlRsp(const std::vector<uint8_t>& body)
+{
+    if (body.size() != 1) {
+        LogMessage("PowerControl: Invalid response size.");
+        powerControlRsp_ = E_ERR; // 失败设置为无效值
+        return;
+    }
+
+    uint8_t rspCode = body[0];
+    std::lock_guard<std::mutex> lock(powerControlMutex_);
+    powerControlRsp_ = rspCode; // 根据响应码设置结果
+    powerControlCv_.notify_one(); // 通知等待的线程
+}
+
 
 void KvmClient::OnClose(const websocket::close_reason& cr) {
     isConnected_ = false;
