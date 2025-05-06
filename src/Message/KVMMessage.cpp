@@ -10,7 +10,7 @@
 //
 // Description: 封装和解析KVM消息报文
 
-#include "kvm_message.hpp"
+#include "KVMMessage.hpp"
 
 KVMMessage::KVMMessage() = default;
 

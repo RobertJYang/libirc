@@ -23,7 +23,7 @@
 #include <thread>
 #include <memory>
 #include <string>
-#include "heartbeat_manager.hpp"
+#include "HeartbeatManager.hpp"
 
 namespace beast = boost::beast;
 namespace http = beast::http;

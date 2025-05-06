@@ -9,8 +9,8 @@
 // See the Mulan PSL v2 for more details.
 //
 // Description: 实现kvm客户端认证
-#include "string_tools.hpp"
-#include "base_http.hpp"
+#include "Utils.hpp"
+#include "ClientBaseHttp.hpp"
 
 ClientBaseHttp::ClientBaseHttp() : uri_(""), body_(nullptr),
     resObj_(NULL), failRes_({"",""}), httpResult_(boost::beast::http::status::unknown)

@@ -12,7 +12,8 @@
 
 #include <algorithm>
 #include <stdexcept>
-#include "string_tools.hpp"
+#include <cstring>
+#include "Utils.hpp"
 
 // 删除整个char*的内存值
 static void ResetMemory(char*& str)

@@ -72,6 +72,13 @@ message("OPENSSL_INC_DIR: ${OPENSSL_INC_DIR}")
 message("OPENSSL_LIB_DIR: ${OPENSSL_LIB_DIR}") 
 # 包含头文件目录
 include_directories(${BOOST_INC_DIR} ${OPENSSL_INC_DIR})
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/AuthClient)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/Image)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/Message)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/Public)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/WebSocketClient)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/Settings)
 
 # 链接库目录
 link_directories(${BOOST_LIB_DIR} ${OPENSSL_LIB_DIR})

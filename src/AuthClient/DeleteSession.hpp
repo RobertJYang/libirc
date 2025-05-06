@@ -11,7 +11,7 @@
 // Description: 实现kvm客户端认证提供删除会话的能力
 #pragma once
 
-#include "base_http.hpp"
+#include "ClientBaseHttp.hpp"
 
 class DeleteSession : public ClientBaseHttp {
 public:

@@ -14,8 +14,8 @@
 
 #include <boost/variant.hpp>
 #include "boost/utility/string_view_fwd.hpp"
-#include "create_session.hpp"
-#include "delete_session.hpp"
+#include "ClientAuthentication.hpp"
+#include "DeleteSession.hpp"
 using HttpResInfo = boost::variant<HttpSuccInfo, HttpFailInfo>;
 
 class AuthenticationManager final{

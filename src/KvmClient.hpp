@@ -14,11 +14,11 @@
 #define KVM_CLIENT_HPP
 
 #include <string>
-#include "websocket_client.hpp"
-#include "authentication_manager.hpp"
+#include "WebSocketClient.hpp"
+#include "AuthenticationManager.hpp"
 
 // 系统启动项枚举类型定义
-enum BootOption {
+enum class BootOption {
     // 无启动介质
     None = 0x00,
     // 硬盘启动
@@ -26,7 +26,7 @@ enum BootOption {
     // 光驱启动
     Cd,
     // 软驱启动
-    Floopy,
+    Floppy,
     // PXE启动
     Pxe,
     // BIOS设置启动
@@ -34,7 +34,7 @@ enum BootOption {
 };
 
 // 上下电控制枚举类型定义
-enum PowerControlOption {
+enum class PowerControlOption {
     // 上电
     On = 0x00,
     // 强制下电
@@ -53,16 +53,19 @@ class KvmClient : public WebSocketClient {
 public:
     KvmClient();
     ~KvmClient() override;
+    
+    void RegisterSendMessageHandler(uint16_t cmdType,
+        std::function<std::pair<int, std::vector<uint8_t>>(const std::vector<uint8_t>&)> handler);
+    void RegisterRecvMessageHandler(uint16_t cmdType, std::function<void(const std::vector<uint8_t>&)> handler);
 
     void SetErrorHandler(std::function<void(const std::exception&)> handler);
     void SetCloseHandler(std::function<void(const uint16_t&)> handler);
     void SetLogHandler(std::function<void(const std::string&)> handler);
+    void LogMessage(const std::string& message);
 
     int OpenKvm(const char* host, const char* port,
         const char* userName, const char* password, const char* kvmMode);
     int CloseKvm();
-
-    void RegisterMessageHandler(uint16_t cmdType, std::function<void(const std::vector<uint8_t>&)> handler);
 
     int GetBootOption(BootOption& option);
     int SetBootOption(BootOption option);
@@ -80,7 +83,6 @@ private:
     int KvmClient::CreateSession(const char* host, const char* port,
         const char* userName, const char* password, const char* kvmMode);
     void ProcessConnectRsp(const std::vector<uint8_t>& body);
-    void LogMessage(const std::string& message);
 
     std::mutex openKvmMutex_; // 防止 OpenKvm 重入
     std::mutex connectRspMutex_; // 用于同步 OpenKvm 和 ProcessConnectRsp
@@ -89,20 +91,9 @@ private:
 
     std::unique_ptr<AuthenticationManager> authManager_;
     bool isConnected_{false};  // 是否连接到KVM
-    std::unordered_map<uint16_t, std::function<void(const std::vector<uint8_t>&)>> messageHandlers_; // 消息处理函数容器
-
-    std::mutex getBootOptionMutex_; // 防止查询启动项重入
-    std::mutex setBootOptionMutex_; // 防止设置启动项重入
-    std::mutex powerControlMutex_; // 防止上下电操作重入
-    std::condition_variable getBootOptionCv_;
-    std::condition_variable setBootOptionCv_;
-    std::condition_variable powerControlCv_;
-    uint8_t getBootOptionRsp_; // 0xff表示失败后的无效值
-    uint8_t setBootOptionRsp_;
-    uint8_t powerControlRsp_;
-    void handleGetBootOptionRsp(const std::vector<uint8_t>& body);
-    void handleSetBootOptionRsp(const std::vector<uint8_t>& body);
-    void handlePowerControlRsp(const std::vector<uint8_t>& body);
+    std::unordered_map<uint16_t,
+        std::function<std::pair<int, std::vector<uint8_t>>(const std::vector<uint8_t>&)>> sendMessageHandlers_; // 发送消息处理函数容器
+    std::unordered_map<uint16_t, std::function<void(const std::vector<uint8_t>&)>> recvMessageHandlers_; // 接收消息处理函数容器
 };
 
 #endif  // KVM_CLIENT_HPP

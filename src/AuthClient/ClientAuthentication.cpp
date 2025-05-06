@@ -11,8 +11,8 @@
 // Description: 实现kvm客户端认证提供创建会话的能力
 
 #include "boost/utility/string_view_fwd.hpp"
-#include "string_tools.hpp"
-#include "create_session.hpp"
+#include "Utils.hpp"
+#include "ClientAuthentication.hpp"
 static boost::string_view g_createSessionUri = "/UI/REST/KvmHandler";
 
 ClientAuthentication::ClientAuthentication() : ClientBaseHttp(g_createSessionUri),

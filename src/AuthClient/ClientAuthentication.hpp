@@ -12,7 +12,7 @@
 #pragma once
 
 #include <vector>
-#include "base_http.hpp"
+#include "ClientBaseHttp.hpp"
 
 using HttpSuccInfo = struct {
     std::string title;
