@@ -4,6 +4,8 @@
 #include "image_process.hpp"
 
 char host[256], port[256], username[256], password[256], kvmMode[256];
+char bootOption[2];
+char powerControlOption[2];
 
 void printMenu() {
     std::cout << "=============================\n"
@@ -11,6 +13,9 @@ void printMenu() {
               << "1. Open KVM Connection\n"
               << "2. Close KVM Connection\n"
               << "3. Exit\n"
+              << "4. Get Boot Option\n"
+              << "5. Set Boot Option\n"
+              << "6. Power Control\n"
               << "=============================\n"
               << "Enter your choice: ";
 }
@@ -42,6 +47,68 @@ void handleCloseKvm(KvmClient& kvmClient, bool& isRunning) {
     isRunning = false;
 }
 
+void handleGetBootOption(KvmClient& kvmClient) {
+    BootOption option;
+    int result = kvmClient.GetBootOption(option);
+    if (result != 0) {
+        std::cerr << "Failed to get boot option, errorCode: " << result << "\n";
+        return;
+    }
+
+    std::cout << "Current boot option: ";
+    switch (option) {
+        case None: std::cout << "None\n"; break;
+        case Hdd: std::cout << "Hdd\n"; break;
+        case Cd: std::cout << "Cd\n"; break;
+        case Floopy: std::cout << "Floopy\n"; break;
+        case Pxe: std::cout << "Pxe\n"; break;
+        case BiosSetup: std::cout << "BiosSetup\n"; break;
+        default: std::cout << "Unknown\n"; break;
+    }
+}
+
+void handleSetBootOption(KvmClient& kvmClient) {
+    std::cout << "=============================\n"
+        << "Enter boot option: \n"
+        << "0: None\n"
+        << "1: Hdd\n"
+        << "2: Cd\n"
+        << "3: Floopy\n"
+        << "4: Pxe\n"
+        << "5: BiosSetup\n"
+        << "=============================\n"
+        << "Enter your choice: ";
+    std::cin >> bootOption;
+
+    int result = kvmClient.SetBootOption(static_cast<BootOption>(std::stoi(bootOption)));
+    if (result == 0) {
+        std::cout << "Set boot option successfulyy.\n";
+    } else {
+        std::cerr << "Failed to set boot option, errorCode: " << result << "\n";
+    }
+}
+
+void handlePowerControl(KvmClient& kvmClient) {
+    std::cout << "=============================\n"
+        << "Enter power control option: \n"
+        << "0: Power On\n"
+        << "1: Forced Power Off\n"
+        << "2: Power Off\n"
+        << "3: Forced Restart\n"
+        << "4: Forced Power Cycle\n"
+        << "5: Safe Power Cycle\n"
+        << "=============================\n"
+        << "Enter your choice: ";
+    std::cin >> powerControlOption;
+
+    int result = kvmClient.PowerControl(static_cast<PowerControlOption>(std::stoi(powerControlOption)));
+    if (result == 0) {
+        std::cout << "Power control successfulyy.\n";
+    } else {
+        std::cerr << "Failed to power control errorCode: " << result << "\n";
+    }
+}
+
 int main() {
     KvmClient kvmClient;
     kvmClient.SetLogHandler([](const std::string& message) { std::cout << message << std::endl; });
@@ -53,15 +120,24 @@ int main() {
     ImageProcess imageProcess(kvmClient);
 
     bool isRunning = true;
+    const int optionOpen = 1;
+    const int optionClose = 2;
+    const int optionExit = 3;
+    const int optionGetBootOption = 4;
+    const int optionSetBootOption = 5;
+    const int optionPowerControl = 6;
     while (isRunning) {
         printMenu();
         int choice;
         std::cin >> choice;
         switch (choice) {
-        case 1: handleOpenKvm(kvmClient); break;
-        case 2: handleCloseKvm(kvmClient, isRunning); break;
-        case 3: isRunning = false; std::cout << "Exiting...\n"; break;
-        default: std::cerr << "Invalid choice. Please try again.\n"; break;
+            case optionOpen: handleOpenKvm(kvmClient); break;
+            case optionClose: handleCloseKvm(kvmClient, isRunning); break;
+            case optionExit: isRunning = false; std::cout << "Exiting...\n"; break;
+            case optionGetBootOption: handleGetBootOption(kvmClient);break;
+            case optionSetBootOption: handleSetBootOption(kvmClient);break;
+            case optionPowerControl: handlePowerControl(kvmClient);break;
+            default: std::cerr << "Invalid choice. Please try again.\n"; break;
         }
     }
     return 0;

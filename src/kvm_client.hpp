@@ -17,6 +17,38 @@
 #include "websocket_client.hpp"
 #include "authentication_manager.hpp"
 
+// 系统启动项枚举类型定义
+enum BootOption {
+    // 无启动介质
+    None = 0x00,
+    // 硬盘启动
+    Hdd,
+    // 光驱启动
+    Cd,
+    // 软驱启动
+    Floopy,
+    // PXE启动
+    Pxe,
+    // BIOS设置启动
+    BiosSetup
+};
+
+// 上下电控制枚举类型定义
+enum PowerControlOption {
+    // 上电
+    On = 0x00,
+    // 强制下电
+    ForceOff,
+    // 下电
+    GracefulShutdown,
+    // 强制重启
+    ForceRestart,
+    // 强制下电再上电
+    ForcePowerCycle,
+    // 安全下电再上电
+    GracefulPowerCycle
+};
+
 class KvmClient : public WebSocketClient {
 public:
     KvmClient();
@@ -31,6 +63,10 @@ public:
     int CloseKvm();
 
     void RegisterMessageHandler(uint16_t cmdType, std::function<void(const std::vector<uint8_t>&)> handler);
+
+    int GetBootOption(BootOption& option);
+    int SetBootOption(BootOption option);
+    int PowerControl(PowerControlOption option);
 
 protected:
     void OnMessage(const std::string& message) override;
@@ -54,6 +90,19 @@ private:
     std::unique_ptr<AuthenticationManager> authManager_;
     bool isConnected_{false};  // 是否连接到KVM
     std::unordered_map<uint16_t, std::function<void(const std::vector<uint8_t>&)>> messageHandlers_; // 消息处理函数容器
+
+    std::mutex getBootOptionMutex_; // 防止查询启动项重入
+    std::mutex setBootOptionMutex_; // 防止设置启动项重入
+    std::mutex powerControlMutex_; // 防止上下电操作重入
+    std::condition_variable getBootOptionCv_;
+    std::condition_variable setBootOptionCv_;
+    std::condition_variable powerControlCv_;
+    uint8_t getBootOptionRsp_; // 0xff表示失败后的无效值
+    uint8_t setBootOptionRsp_;
+    uint8_t powerControlRsp_;
+    void handleGetBootOptionRsp(const std::vector<uint8_t>& body);
+    void handleSetBootOptionRsp(const std::vector<uint8_t>& body);
+    void handlePowerControlRsp(const std::vector<uint8_t>& body);
 };
 
 #endif  // KVM_CLIENT_HPP

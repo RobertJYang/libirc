@@ -29,6 +29,9 @@ public:
     std::vector<uint8_t> ConnectKvm(const std::string& token);
     std::vector<uint8_t> DisconnectKvm();
     std::vector<uint8_t> KvmHeartBeat();
+    std::vector<uint8_t> GetBootOption();
+    std::vector<uint8_t> SetBootOption(uint8_t option);
+    std::vector<uint8_t> PowerControl(uint8_t option);
 };
 
 #endif // PACK_DATA_HPP
