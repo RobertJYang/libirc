@@ -15,8 +15,8 @@
 
 #include <vector>
 #include <string>
-#include "kvm_message.hpp"
-#include "defines.hpp"
+#include "KVMMessage.hpp"
+#include "Defines.hpp"
 
 class PackData {
 private:
@@ -30,8 +30,8 @@ public:
     std::vector<uint8_t> DisconnectKvm();
     std::vector<uint8_t> KvmHeartBeat();
     std::vector<uint8_t> GetBootOption();
-    std::vector<uint8_t> SetBootOption(uint8_t option);
-    std::vector<uint8_t> PowerControl(uint8_t option);
+    std::vector<uint8_t> SetBootOption(std::vector<uint8_t> body);
+    std::vector<uint8_t> PowerControl(std::vector<uint8_t> body);
 };
 
 #endif // PACK_DATA_HPP

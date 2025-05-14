@@ -10,7 +10,7 @@
 //
 // Description: 管理KVM心跳报文发送
 
-#include "heartbeat_manager.hpp"
+#include "HeartbeatManager.hpp"
 
 HeartbeatManager::HeartbeatManager(boost::asio::io_context& io_context, std::chrono::seconds interval, HeartbeatCallback callback)
     : timer_(io_context), interval_(interval), callback_(std::move(callback)) {

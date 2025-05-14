@@ -1,7 +1,9 @@
 #include <iostream>
 #include <string>
-#include "kvm_client.hpp"
-#include "image_process.hpp"
+#include "KvmClient.hpp"
+#include "ImageProcess.hpp"
+#include "BootOptionManager.hpp"
+#include "PowerCtrl.hpp"
 
 char host[256], port[256], username[256], password[256], kvmMode[256];
 char bootOption[2];
@@ -57,12 +59,12 @@ void handleGetBootOption(KvmClient& kvmClient) {
 
     std::cout << "Current boot option: ";
     switch (option) {
-        case None: std::cout << "None\n"; break;
-        case Hdd: std::cout << "Hdd\n"; break;
-        case Cd: std::cout << "Cd\n"; break;
-        case Floopy: std::cout << "Floopy\n"; break;
-        case Pxe: std::cout << "Pxe\n"; break;
-        case BiosSetup: std::cout << "BiosSetup\n"; break;
+        case BootOption::None: std::cout << "None\n"; break;
+        case BootOption::Hdd: std::cout << "Hdd\n"; break;
+        case BootOption::Cd: std::cout << "Cd\n"; break;
+        case BootOption::Floppy: std::cout << "Floppy\n"; break;
+        case BootOption::Pxe: std::cout << "Pxe\n"; break;
+        case BootOption::BiosSetup: std::cout << "BiosSetup\n"; break;
         default: std::cout << "Unknown\n"; break;
     }
 }
@@ -73,7 +75,7 @@ void handleSetBootOption(KvmClient& kvmClient) {
         << "0: None\n"
         << "1: Hdd\n"
         << "2: Cd\n"
-        << "3: Floopy\n"
+        << "3: Floppy\n"
         << "4: Pxe\n"
         << "5: BiosSetup\n"
         << "=============================\n"
@@ -82,7 +84,7 @@ void handleSetBootOption(KvmClient& kvmClient) {
 
     int result = kvmClient.SetBootOption(static_cast<BootOption>(std::stoi(bootOption)));
     if (result == 0) {
-        std::cout << "Set boot option successfulyy.\n";
+        std::cout << "Set boot option successfully.\n";
     } else {
         std::cerr << "Failed to set boot option, errorCode: " << result << "\n";
     }
@@ -118,6 +120,8 @@ int main() {
     });
 
     ImageProcess imageProcess(kvmClient);
+    BootOptionManager bootOptionManager(kvmClient);
+    PowerCtrl powerCtrl(kvmClient);
 
     bool isRunning = true;
     const int optionOpen = 1;

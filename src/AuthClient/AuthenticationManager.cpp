@@ -11,8 +11,8 @@
 // Description: 实现kvm客户端认证管理
 
 #include <stdexcept>
-#include "string_tools.hpp"
-#include "authentication_manager.hpp"
+#include "Utils.hpp"
+#include "AuthenticationManager.hpp"
 
 AuthenticationManager::AuthenticationManager(): authSessionCreator_(new ClientAuthentication())
     , sessionDeleter_(new DeleteSession()), host_(""), port_(""), userName_(""), passWord_(nullptr)

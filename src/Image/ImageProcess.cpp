@@ -10,25 +10,17 @@
 //
 // Description: 图像消息处理
 
-#ifndef IMAGE_PROCESS_HPP
-#define IMAGE_PROCESS_HPP
+#include "ImageProcess.hpp"
 
-#include <cstdint>
-#include <cstring>
-#include <string>
-#include <vector>
-#include <iostream>
-#include <stdexcept>
-#include "kvm_client.hpp"
+ImageProcess::ImageProcess(KvmClient& client) {
+    // 注册图像数据处理函数
+    client.RegisterRecvMessageHandler(CMD_SEND_IMAGE_REQ_S, [this](const std::vector<uint8_t>& body) {
+        ProcessImageData(body);
+    });
+}
+ImageProcess::~ImageProcess() = default;
 
-
-class ImageProcess {
-private:
-    void ProcessImageData(const std::vector<uint8_t>& body);
-
-public:
-    explicit ImageProcess(KvmClient& client);
-    ~ImageProcess();
-};
-
-#endif // IMAGE_PROCESS_HPP
+void ImageProcess::ProcessImageData(const std::vector<uint8_t>& body) {
+    // 处理图像数据
+    // 这里可以添加图像处理的逻辑
+}

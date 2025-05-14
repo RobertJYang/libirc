@@ -12,7 +12,7 @@
 #include <cassert>
 #include <exception>
 #include <iostream>
-#include "authentication_manager.hpp"
+#include "AuthenticationManager.hpp"
 const int callTimes = 5;
 
 std::string host, port, userName, kvmMode;
