@@ -11,7 +11,10 @@
  // Description: 提供对char*的拷贝，拼接等便利方法
 #pragma once
 
+#include "Defines.hpp"
+
 char* DeepCopyCstr(const char* src);
 void DeleteCharArray(char*& str) noexcept;
 char* SafeStrCat(const char* str1, const char* str2);
 void SafeStringUpdate(char*& upDest, const char* src);
+FileType GetFileType(const std::string& filePath);

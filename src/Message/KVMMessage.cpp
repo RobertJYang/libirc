@@ -12,6 +12,8 @@
 
 #include "KVMMessage.hpp"
 
+const int HEADER_LEN = 8;
+
 KVMMessage::KVMMessage() = default;
 
 KVMMessage::~KVMMessage() = default;

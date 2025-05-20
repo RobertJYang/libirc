@@ -53,7 +53,7 @@ private:
     net::io_context io_context_;
     ssl::context ssl_context_;
     tcp::resolver resolver_;
-    websocket::stream<ssl::stream<beast::tcp_stream>> ws_;
+    boost::optional<websocket::stream<ssl::stream<beast::tcp_stream>>> ws_;
     beast::multi_buffer buffer_;
     std::string host_;
     std::string port_;

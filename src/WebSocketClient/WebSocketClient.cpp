@@ -16,14 +16,21 @@ WebSocketClient::WebSocketClient()
     : io_context_(),
       ssl_context_(ssl::context::tlsv13_client),
       resolver_(net::make_strand(io_context_)),
-      ws_(net::make_strand(io_context_), ssl_context_),
       buffer_(),
       heartbeat_manager_(io_context_, std::chrono::seconds(HEARTBEAT_INTERVAL), [this](const std::vector<uint8_t>& message) { SendHeartbeat(message); }) {}
 
 WebSocketClient::~WebSocketClient() = default;
 
 void WebSocketClient::Connect(std::string host, std::string port, std::string uri) {
-    if (!SSL_set_tlsext_host_name(ws_.next_layer().native_handle(), host.c_str())) {
+    // 如果 ws_ 已经存在，先销毁
+    ws_.reset();
+
+    // 创建新的 ws_ 对象
+    if (io_context_.stopped()) {
+        io_context_.restart();
+    }
+    ws_.emplace(net::make_strand(io_context_), ssl_context_);
+    if (!SSL_set_tlsext_host_name(ws_->next_layer().native_handle(), host.c_str())) {
         beast::error_code ec{
             static_cast<int>(::ERR_get_error()),
             net::error::get_ssl_category()};
@@ -36,14 +43,13 @@ void WebSocketClient::Connect(std::string host, std::string port, std::string ur
     uri_ = uri;
 
     resolver_.async_resolve(host, port, beast::bind_front_handler(&WebSocketClient::on_resolve, this));
-    ws_.binary(true);
+    ws_->binary(true);
 }
 
 void WebSocketClient::Disconnect() {
     try {
         beast::error_code ec;
-        ws_.close(websocket::close_code::normal, ec);
-        io_context_.stop();
+        ws_->close(websocket::close_code::normal, ec);
         if (ec) {
             if (ec == net::error::operation_aborted || ec == net::error::not_connected || ec == net::error::eof) {
                 // 断开连接及停止I/O服务时会出现Operation Canceled, end of failed, not connected的错误，属于正常行为，因此忽略该报错
@@ -51,17 +57,23 @@ void WebSocketClient::Disconnect() {
             }
             on_error(std::runtime_error("Error during disconnect: " + ec.message()));
         }
+        ws_.reset();
+        io_context_.stop();
+        buffer_.consume(buffer_.size());
     } catch (const std::exception& e) {
         on_error(e);
     }
 }
 
 void WebSocketClient::Send(const std::vector<uint8_t>& binary_data) {
-    ws_.async_write(net::buffer(binary_data), beast::bind_front_handler(&WebSocketClient::on_write, this));
+    ws_->async_write(net::buffer(binary_data), beast::bind_front_handler(&WebSocketClient::on_write, this));
 }
 
 void WebSocketClient::Run() {
     try {
+        if (io_context_.stopped()) {
+            io_context_.restart();
+        }
         io_context_.run();
     } catch (const std::exception& e) {
         std::cerr << "Error in io_context: " << e.what() << std::endl;
@@ -79,7 +91,7 @@ void WebSocketClient::StopHeartbeat() {
 }
 
 void WebSocketClient::SendHeartbeat(const std::vector<uint8_t>& message) {
-    ws_.async_write(net::buffer(message), [this](const boost::system::error_code& ec, std::size_t) {
+    ws_->async_write(net::buffer(message), [this](const boost::system::error_code& ec, std::size_t) {
         if (ec) {
             on_error(std::runtime_error("Failed to send heartbeat: " + ec.message()));
             return;
@@ -93,7 +105,7 @@ void WebSocketClient::on_resolve(const boost::system::error_code& ec, tcp::resol
         return;
     }
 
-    beast::get_lowest_layer(ws_).async_connect(results, beast::bind_front_handler(&WebSocketClient::on_connect, this));
+    beast::get_lowest_layer(*ws_).async_connect(results, beast::bind_front_handler(&WebSocketClient::on_connect, this));
 }
 
 void WebSocketClient::on_connect(const boost::system::error_code& ec, const tcp::endpoint& ep) {
@@ -103,7 +115,7 @@ void WebSocketClient::on_connect(const boost::system::error_code& ec, const tcp:
     }
 
     host_ += ':' + std::to_string(ep.port());
-    ws_.next_layer().async_handshake(ssl::stream_base::client, beast::bind_front_handler(&WebSocketClient::on_ssl_handshake, this));
+    ws_->next_layer().async_handshake(ssl::stream_base::client, beast::bind_front_handler(&WebSocketClient::on_ssl_handshake, this));
 }
 
 void WebSocketClient::on_ssl_handshake(const boost::system::error_code& ec) {
@@ -112,13 +124,13 @@ void WebSocketClient::on_ssl_handshake(const boost::system::error_code& ec) {
         return;
     }
 
-    beast::get_lowest_layer(ws_).expires_never();
+    beast::get_lowest_layer(*ws_).expires_never();
 
-    ws_.set_option(websocket::stream_base::decorator(
+    ws_->set_option(websocket::stream_base::decorator(
         [](websocket::request_type& req) {
             req.set(http::field::user_agent, std::string(BOOST_BEAST_VERSION_STRING) + " websocket-client-async-ssl");
         }));
-    ws_.async_handshake(host_, uri_, beast::bind_front_handler(&WebSocketClient::on_handshake, this));
+    ws_->async_handshake(host_, uri_, beast::bind_front_handler(&WebSocketClient::on_handshake, this));
 }
 
 void WebSocketClient::on_handshake(const boost::system::error_code& ec) {
@@ -131,7 +143,7 @@ void WebSocketClient::on_handshake(const boost::system::error_code& ec) {
 }
 
 void WebSocketClient::do_read() {
-    ws_.async_read(buffer_, beast::bind_front_handler(&WebSocketClient::on_read, this));
+    ws_->async_read(buffer_, beast::bind_front_handler(&WebSocketClient::on_read, this));
 }
 
 void WebSocketClient::on_read(const boost::system::error_code& ec, std::size_t) {
@@ -143,7 +155,7 @@ void WebSocketClient::on_read(const boost::system::error_code& ec, std::size_t) 
         if (ec != websocket::error::closed) {
             on_error(std::runtime_error("Read failed: " + ec.message()));
         } else {
-            on_close(ws_.reason());
+            on_close(ws_->reason());
         }
         return;
     }

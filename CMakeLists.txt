@@ -79,6 +79,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/Message)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/Public)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/WebSocketClient)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/Settings)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/VirtualMedia)
 
 # 链接库目录
 link_directories(${BOOST_LIB_DIR} ${OPENSSL_LIB_DIR})

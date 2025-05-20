@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## 2025.5.30
+### Add
+- 支持虚拟媒体连接和创建设备
+
 ## 2025.5.23
 ### Fixed
 - 《部署指引.docx》添加目录以及优化排版

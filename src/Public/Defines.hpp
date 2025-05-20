@@ -36,6 +36,10 @@ constexpr int E_ALREADY_CONNECTED = 8;
 constexpr int E_NOT_CONNECTED = 9;
 constexpr int E_TIMEOUT = 10;
 
+constexpr int E_VMM_DISABLED = 11;
+constexpr int E_INVALID_FILE_PATH = 12;
+constexpr int E_VMM_BUSY = 13;
+
 const std::map<std::string, int> ERROR_CODE_MAP = {
     {"AuthorizationFailed", E_AUTHORIZATION_FAILED},
     {"NoAccess", E_NO_ACCESS},
@@ -89,6 +93,60 @@ constexpr uint16_t CMD_GET_VMM_STATUS_RSP_S = 0x0501;
 constexpr uint16_t CMD_GET_VMM_PORT_REQ_C = 0x0502;
 constexpr uint16_t CMD_GET_VMM_PORT_RSP_S = 0x0503;
 
+// VMM消息命令字
+enum VMM_OPCODE : uint8_t {
+    // 协商VMM协议版本
+    NEGOTIATE_VERSION = 0x00,
+    // 发送给客户端的确认消息
+    ACK,
+    // 连接VMM服务
+    CONNECT,
+    // 创建虚拟设备
+    CREATE_DEV,
+    // 传输软驱数据
+    TRANS_UFI,
+    // 传输光驱数据
+    TRANS_SFF,
+    // 断开VMM服务连接
+    DISCONNECT,
+    // 心跳消息
+    HEARTBEAT,
+    // 关闭虚拟设备
+    CLOSE_DEV,
+    // 软驱数据传输结束
+    UFI_OPT_END,
+    // 光驱数据传输结束
+    SFF_OPT_END
+};
+
+// VMM操作失败原因
+enum VMM_SACK : uint8_t {
+    // 成功
+    OPT_SUCCESS = 0x00,
+    // 失败
+    OPT_ERROR,
+    // 版本不支持
+    VERSION_UNSUPPORT,
+    // 参数错误
+    INVALID_PARAM,
+    // 设备创建成功
+    CREATE_DEV_SUCCESS = 0x10,
+    // 设备枚举失败
+    DEV_FENUM,
+    // 主机侧删除设备
+    HOST_RM_DEV = 0x21,
+    // 固件升级
+    DEV_UPDATE,
+    // 固件修改IP地址
+    DEV_IP_MOD,
+    // 连接的设备已存在
+    CONNECT_EXIST = 0x31,
+    // 认证失败
+    AUTH_FAIL,
+    // 无VMM权限
+    NO_PRIV
+};
+
 // websocket协议状态码
 enum WEBSOCKET_CLOSE_CODE : std::uint16_t {
     // 正常关闭
@@ -116,6 +174,23 @@ enum WEBSOCKET_CLOSE_CODE : std::uint16_t {
     // 4xxx是业务自定义状态码
     TOO_MANY_CONNECTIONS = 4000,
     FORCE_TO_KICK_SESSION = 4001
+};
+
+// 挂载类型枚举定义
+enum class MountType {
+    // 镜像
+    IsoImage = 0x00,
+    // 文件
+    File,
+    // 文件夹
+    Folder
+};
+
+enum class FileType {
+    ISO_IMAGE = 0,
+    REGULAR_FILE,
+    DIRECTORY,
+    INVALID
 };
 
 // 心跳包间隔时间

@@ -16,11 +16,13 @@
 #include <vector>
 #include <string>
 #include "KVMMessage.hpp"
+#include "VMMMessage.hpp"
 #include "Defines.hpp"
 
 class PackData {
 private:
     KVMMessage kvmMsg_;
+    VMMMessage vmmMsg_;
 
 public:
     PackData();
@@ -32,6 +34,15 @@ public:
     std::vector<uint8_t> GetBootOption();
     std::vector<uint8_t> SetBootOption(std::vector<uint8_t> body);
     std::vector<uint8_t> PowerControl(std::vector<uint8_t> body);
+    std::vector<uint8_t> GetVmmStatus();
+    std::vector<uint8_t> GetVmmPort();
+    std::vector<uint8_t> ConnectVmm(const std::string& token);
+    std::vector<uint8_t> DisconnectVmm();
+    std::vector<uint8_t> VmmHeartBeat();
+    std::vector<uint8_t> CreateDevice(uint8_t deviceType);
+    std::vector<uint8_t> CloseDevice(uint8_t deviceType);
+    std::vector<uint8_t> SffOperationEnd(uint8_t result, uint8_t id);
+    std::vector<uint8_t> SffDataPack(uint8_t dataType, uint8_t state, uint32_t dataLength, uint8_t seq);
 };
 
 #endif // PACK_DATA_HPP
