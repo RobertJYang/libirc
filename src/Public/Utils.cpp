@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <cstring>
+#include <boost/filesystem.hpp>
 #include "Utils.hpp"
 
 // 删除整个char*的内存值
@@ -84,6 +85,35 @@ char* SafeStrCat(const char* str1, const char* str2)
         // 复制第二个字符串及结尾\0
         std::memcpy(result + len1, str2, len2 + 1);
         return result;
+    } catch (...) {
+        throw;
+    }
+}
+
+FileType GetFileType(const std::string& filePath) {
+    try {
+        boost::filesystem::path path(filePath);
+
+        // 检查路径是否存在
+        if (!boost::filesystem::exists(path)) {
+            return FileType::INVALID;
+        }
+    
+        // 检查是否是文件夹
+        if (boost::filesystem::is_directory(path)) {
+            return FileType::DIRECTORY;
+        }
+    
+        // 检查是否是普通文件
+        if (boost::filesystem::is_regular_file(path)) {
+            // 检查扩展名是否为 .iso
+            if (path.extension() == ".iso") {
+                return FileType::ISO_IMAGE;
+            }
+            return FileType::REGULAR_FILE;
+        }
+    
+        return FileType::INVALID;
     } catch (...) {
         throw;
     }

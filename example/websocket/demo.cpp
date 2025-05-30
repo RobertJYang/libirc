@@ -4,6 +4,7 @@
 #include "ImageProcess.hpp"
 #include "BootOptionManager.hpp"
 #include "PowerCtrl.hpp"
+#include "GetVmmInfo.hpp"
 
 char host[256], port[256], username[256], password[256], kvmMode[256];
 char bootOption[2];
@@ -18,6 +19,8 @@ void printMenu() {
               << "4. Get Boot Option\n"
               << "5. Set Boot Option\n"
               << "6. Power Control\n"
+              << "7. Insert Virtual Media\n"
+              << "8. Eject Virtual Media\n"
               << "=============================\n"
               << "Enter your choice: ";
 }
@@ -105,9 +108,48 @@ void handlePowerControl(KvmClient& kvmClient) {
 
     int result = kvmClient.PowerControl(static_cast<PowerControlOption>(std::stoi(powerControlOption)));
     if (result == 0) {
-        std::cout << "Power control successfulyy.\n";
+        std::cout << "Power control successfully.\n";
     } else {
         std::cerr << "Failed to power control errorCode: " << result << "\n";
+    }
+}
+
+void handleOpenVmm(KvmClient& kvmClient) {
+    std::cout << "=============================\n"
+        << "Enter mount type: \n"
+        << "0: IsoImage\n"
+        << "1: File\n"
+        << "2: Folder\n"
+        << "=============================\n"
+        << "Enter your choice: ";
+    int mountTypeInput;
+    std::cin >> mountTypeInput;
+
+    MountType mountType = static_cast<MountType>(mountTypeInput);
+
+    std::cout << "=============================\n"
+        << "Enter the path of the file to be mounted: ";
+    std::string filePath;
+    std::cin >> filePath;
+
+    int result = kvmClient.OpenVmm(filePath, mountType);
+    if (result == E_OK) {
+        std::cout << "VMM connection opened successfully.\n";
+    } else if (result == E_NOT_CONNECTED) {
+        std::cerr << "Open Vmm failed: Not connected to KVM.\n";
+    } else if (result == E_VMM_DISABLED) {
+        std::cerr << "Open Vmm failed: VMM is disabled.\n";
+    } else {
+        std::cerr << "Open Vmm failed with error code: " << result << "\n";
+    }
+}
+
+void handleCloseVmm(KvmClient& kvmClient) {
+    int result = kvmClient.CloseVmm();
+    if (result == E_OK) {
+        std::cout << "Close Vmm successfully.\n";
+    } else {
+        std::cerr << "Close Vmm failed with error code: " << result << "\n";
     }
 }
 
@@ -122,6 +164,7 @@ int main() {
     ImageProcess imageProcess(kvmClient);
     BootOptionManager bootOptionManager(kvmClient);
     PowerCtrl powerCtrl(kvmClient);
+    GetVmmInfo getVmmInfo(kvmClient);
 
     bool isRunning = true;
     const int optionOpen = 1;
@@ -130,6 +173,8 @@ int main() {
     const int optionGetBootOption = 4;
     const int optionSetBootOption = 5;
     const int optionPowerControl = 6;
+    const int optionInsertVirtualMedia = 7;
+    const int optionEjectVirtualMedia = 8;
     while (isRunning) {
         printMenu();
         int choice;
@@ -141,6 +186,8 @@ int main() {
             case optionGetBootOption: handleGetBootOption(kvmClient);break;
             case optionSetBootOption: handleSetBootOption(kvmClient);break;
             case optionPowerControl: handlePowerControl(kvmClient);break;
+            case optionInsertVirtualMedia: handleOpenVmm(kvmClient);break;
+            case optionEjectVirtualMedia: handleCloseVmm(kvmClient);break;
             default: std::cerr << "Invalid choice. Please try again.\n"; break;
         }
     }

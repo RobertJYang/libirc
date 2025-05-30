@@ -31,16 +31,19 @@ KvmClient::~KvmClient() {
 // 注册错误处理函数
 void KvmClient::SetErrorHandler(std::function<void(const std::exception&)> handler) {
     errorHandler_ = std::move(handler);
+    vmmClient_.SetErrorHandler(errorHandler_);
 }
 
 // 注册会话关闭处理函数
 void KvmClient::SetCloseHandler(std::function<void(const uint16_t&)> handler) {
     closeHandler_ = std::move(handler);
+    vmmClient_.SetCloseHandler(closeHandler_);
 }
 
 // 注册日志处理函数
 void KvmClient::SetLogHandler(std::function<void(const std::string&)> handler) {
     logHandler_ = std::move(handler);
+    vmmClient_.SetLogHandler(logHandler_);
 }
 
 void KvmClient::RegisterSendMessageHandler(
@@ -134,6 +137,8 @@ int KvmClient::OpenKvm(const char* host, const char* port,
         // 返回服务端的结果
         if (connectRsp_ == E_OK) {
             isConnected_ = true;
+            token_ = pSuccType->token;
+            host_ = host;
             LogMessage("Open KVM successfully.");
         } else {
             LogMessage("Open KVM failed.");
@@ -171,6 +176,71 @@ int KvmClient::CloseKvm() {
     isConnected_ = false;
     LogMessage("Close KVM successfully.");
     return E_OK;
+}
+
+int KvmClient::OpenVmm(std::string& filePath, MountType type) {
+    if (!isConnected_) {
+        LogMessage("OpenVmm: Not connected to KVM.");
+        return E_NOT_CONNECTED;
+    }
+
+    if (type != MountType::IsoImage) {
+        LogMessage("OpenVmm: Not supported mount type.");
+        return E_ERR;
+    }
+
+    FileType fileType = GetFileType(filePath);
+    if (fileType == FileType::INVALID || static_cast<int>(fileType) != static_cast<int>(type)) {
+        // 如果文件类型不匹配，返回错误
+        LogMessage("OpenVmm: Invalid file path.");
+        return E_INVALID_FILE_PATH;
+    }
+
+    // 获取VMM使能是否开启
+    auto itGetStatus = sendMessageHandlers_.find(CMD_GET_VMM_STATUS_REQ_C);
+    if (itGetStatus == sendMessageHandlers_.end()) {
+        LogMessage("OpenVmm: No handler registered.");
+        return E_ERR;
+    }
+
+    // 调用注册的回调函数
+    std::pair<int, std::vector<uint8_t>> getStatusRes = (itGetStatus->second({}));
+    if (getStatusRes.first != E_OK) {
+        LogMessage("OpenVmm: Failed to get VMM status.");
+        return getStatusRes.first;
+    }
+    uint8_t vmmStatus = getStatusRes.second[0];
+    if (vmmStatus != 1) {
+        LogMessage("VMM is disabled.");
+        return E_VMM_DISABLED;
+    }
+
+    // 获取VMM端口号
+    auto itGetPort = sendMessageHandlers_.find(CMD_GET_VMM_PORT_REQ_C);
+    if (itGetPort == sendMessageHandlers_.end()) {
+        LogMessage("OpenVmm: No handler registered.");
+        return E_ERR;
+    }
+
+    // 调用注册的回调函数
+    std::pair<int, std::vector<uint8_t>> getPortRes = (itGetPort->second({}));
+    if (getPortRes.first != E_OK) {
+        LogMessage("OpenVmm: Failed to get VMM port.");
+        return getPortRes.first;
+    }
+    // 2字节的端口号
+    uint16_t vmmPort = static_cast<uint16_t>(getPortRes.second[0] << 8) + static_cast<uint16_t>(getPortRes.second[1]);
+
+    return vmmClient_.OpenVmm(filePath, type, host_, vmmPort, token_);
+}
+
+int KvmClient::CloseVmm() {
+    if (!isConnected_) {
+        LogMessage("CloseVmm: Not connected to KVM.");
+        return E_NOT_CONNECTED;
+    }
+
+    return vmmClient_.CloseVmm();
 }
 
 int KvmClient::GetBootOption(BootOption& option)

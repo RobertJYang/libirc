@@ -20,8 +20,6 @@
 #include <iostream>
 #include <stdexcept>
 
-const int HEADER_LEN = 8;
-
 class KVMMessage {
 private:
     uint32_t length_{0};                 ///< 消息体长度，4字节（big-endian）

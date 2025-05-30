@@ -14,7 +14,9 @@
 #define KVM_CLIENT_HPP
 
 #include <string>
+#include "Utils.hpp"
 #include "WebSocketClient.hpp"
+#include "VmmClient.hpp"
 #include "AuthenticationManager.hpp"
 
 // 系统启动项枚举类型定义
@@ -71,6 +73,9 @@ public:
     int SetBootOption(BootOption option);
     int PowerControl(PowerControlOption option);
 
+    int OpenVmm(std::string& filePath, MountType type);
+    int CloseVmm();
+
 protected:
     void OnMessage(const std::string& message) override;
     void OnClose(const websocket::close_reason& cr) override;
@@ -90,7 +95,11 @@ private:
     int connectRsp_ = E_ERR; // 存储服务端返回的结果
 
     std::unique_ptr<AuthenticationManager> authManager_;
+    VmmClient vmmClient_; // VMM客户端对象
     bool isConnected_{false};  // 是否连接到KVM
+    std::string host_;
+    char* token_;
+    
     std::unordered_map<uint16_t,
         std::function<std::pair<int, std::vector<uint8_t>>(const std::vector<uint8_t>&)>> sendMessageHandlers_; // 发送消息处理函数容器
     std::unordered_map<uint16_t, std::function<void(const std::vector<uint8_t>&)>> recvMessageHandlers_; // 接收消息处理函数容器
