@@ -26,6 +26,14 @@ VmmClient::VmmClient() = default;
 
 VmmClient::~VmmClient() {
     Disconnect();
+
+    isConnected_ = false;
+    connectState_ = ConnectState::INIT;
+    filePath_.clear();
+
+    // 销毁 ImageDevice 和 ScsiProcessor
+    scsiProcessor_.reset();
+    imageDevice_.reset();
 }
 
 // 注册错误处理函数
@@ -43,12 +51,12 @@ void VmmClient::SetLogHandler(std::function<void(const std::string&)> handler) {
     logHandler_ = std::move(handler);
 }
 
-int VmmClient::OpenVmm(std::string& filePath, MountType type, std::string host, uint16_t port, const char* token) {
+int VmmClient::OpenVmm(const std::string& filePath, MountType type, std::string host, uint16_t port, const char* token) {
     // 防止重入
     std::lock_guard<std::mutex> lock(openVmmMutex_);
 
     if (isConnected_) {
-        LogMessage("OpenKvm: Already connected to KVM.");
+        LogMessage("OpenKvm: Already connected to VMM.");
         return E_ALREADY_CONNECTED;
     }
 
@@ -78,6 +86,20 @@ int VmmClient::OpenVmm(std::string& filePath, MountType type, std::string host, 
         if (connectRsp_ == E_OK) {
             isConnected_ = true;
             filePath_ = filePath;
+            mountType_ = type;
+
+            // 初始化 ImageDevice 和 ScsiProcessor
+            imageDevice_ = std::make_unique<ImageDevice>();
+            scsiProcessor_ = std::make_unique<ScsiProcessor>(*imageDevice_);
+
+            // 设置 ScsiProcessor 的回调函数
+            scsiProcessor_->SetSendHandler([this](const std::vector<uint8_t>& data) {
+                Send(data);
+            });
+            scsiProcessor_->SetLogHandler([this](const std::string& message) {
+                LogMessage(message);
+            });
+            imageDevice_->SetFilePath(type, filePath);
             LogMessage("Open VMM successfully.");
         } else {
             LogMessage("Open VMM failed.");
@@ -88,7 +110,6 @@ int VmmClient::OpenVmm(std::string& filePath, MountType type, std::string host, 
     }
     catch(const std::exception& e) {
         LogMessage(std::string("Exception in OpenVmm: ") + e.what());
-        Disconnect();
         OnError(e);
         return E_ERR;
     }
@@ -100,16 +121,18 @@ int VmmClient::CloseVmm() {
         return E_NOT_CONNECTED;
     }
     Send(PackData().DisconnectVmm());
-    isConnected_ = false;
-    connectState_ = ConnectState::INIT;
-    filePath_.clear();
-    Disconnect();
+
     return E_OK;
 }
 
 void VmmClient::OnClose(const websocket::close_reason& cr) {
     isConnected_ = false;
     connectState_ = ConnectState::INIT;
+    filePath_.clear();
+
+    // 销毁 ImageDevice 和 ScsiProcessor
+    scsiProcessor_.reset();
+    imageDevice_.reset();
 
     if (closeHandler_) {
         closeHandler_(cr.code);
@@ -117,8 +140,15 @@ void VmmClient::OnClose(const websocket::close_reason& cr) {
 }
 
 void VmmClient::OnError(const std::exception& error) {
+    Disconnect();
+
     isConnected_ = false;
     connectState_ = ConnectState::INIT;
+    filePath_.clear();
+
+    // 销毁 ImageDevice 和 ScsiProcessor
+    scsiProcessor_.reset();
+    imageDevice_.reset();
 
     if (errorHandler_) {
         errorHandler_(error);
@@ -145,25 +175,33 @@ void VmmClient::OnMessage(const std::string& message) {
 
     uint8_t opCode = vmmMsg.GetOpCode();
 
-    switch (opCode) {
-    case ACK:
-        ProcessAck(vmmMsg.GetSack());
-        break;
-    case TRANS_UFI:
-        break;
-    case TRANS_SFF:
-        break;
-    case DISCONNECT:
-        ProcessClose(vmmMsg.GetStatus());
-        break;
-    case HEARTBEAT:
-        Send(PackData().VmmHeartBeat());
-        break;
-    case CLOSE_DEV:
-        ProcessClose(0);
-        break;
-    default:
-        break;
+    try {
+        switch (opCode) {
+            case ACK:
+                ProcessAck(vmmMsg.GetSack());
+                break;
+            case TRANS_UFI:
+                break;
+            case TRANS_SFF:
+                scsiProcessor_->ProcessScsiCommand(vmmMsg);
+                break;
+            case DISCONNECT:
+                ProcessClose(vmmMsg.GetStatus());
+                break;
+            case HEARTBEAT:
+                Send(PackData().VmmHeartBeat());
+                break;
+            case CLOSE_DEV:
+                ProcessClose(0);
+                break;
+            default:
+                break;
+        }
+    } catch(const std::exception& e) {
+        LogMessage(std::string("Exception in OnMessage: ") + e.what());
+        if (errorHandler_) {
+            errorHandler_(e);
+        }
     }
 }
 
@@ -188,6 +226,10 @@ void VmmClient::ProcessAck(uint8_t sack) {
         case AUTH_FAIL:
             LogMessage("Auth VMM failed");
             connectRsp_ = E_AUTHORIZATION_FAILED;
+            break;
+        case NO_PRIV:
+            LogMessage("No permission to connect VMM");
+            connectRsp_ = E_INSUFFICIENT_PRIVILEGE;
             break;
         default:
             break;

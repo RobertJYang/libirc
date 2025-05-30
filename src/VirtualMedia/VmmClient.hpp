@@ -19,6 +19,8 @@
 #include "VMMMessage.hpp"
 #include "PackData.hpp"
 #include "Defines.hpp"
+#include "ScsiProcessor.hpp"
+#include "ImageDevice.hpp"
 
 enum class ConnectState {
     INIT = 0x00, 
@@ -37,7 +39,7 @@ public:
     void SetLogHandler(std::function<void(const std::string&)> handler);
     void LogMessage(const std::string& message);
 
-    int OpenVmm(std::string& filePath, MountType type, std::string host, uint16_t port, const char* token);
+    int OpenVmm(const std::string& filePath, MountType type, std::string host, uint16_t port, const char* token);
     int CloseVmm();
 
 protected:
@@ -59,13 +61,12 @@ private:
     std::condition_variable connectRspCv_; // 条件变量，用于等待 ProcessConnectRsp 的结果
     int connectRsp_ = E_ERR; // 存储服务端返回的结果
 
+    std::unique_ptr<ImageDevice> imageDevice_; // 处理大容量存储设备的类
+    std::unique_ptr<ScsiProcessor> scsiProcessor_; // 处理SCSI命令的类
     bool isConnected_ = false; // 是否已连接
     ConnectState connectState_ = ConnectState::INIT; // 连接状态
     std::string filePath_; // 文件路径
-
-    std::unordered_map<uint16_t,
-        std::function<std::pair<int, std::vector<uint8_t>>(const std::vector<uint8_t>&)>> sendMessageHandlers_; // 发送消息处理函数容器
-    std::unordered_map<uint16_t, std::function<void(const std::vector<uint8_t>&)>> recvMessageHandlers_; // 接收消息处理函数容器
+    MountType mountType_; // 挂载类型
 };
 
 #endif  // VMM_CLIENT_HPP

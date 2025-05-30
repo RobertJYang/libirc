@@ -23,6 +23,7 @@
 #include <thread>
 #include <memory>
 #include <string>
+#include <queue>
 #include "HeartbeatManager.hpp"
 
 namespace beast = boost::beast;
@@ -31,6 +32,9 @@ namespace websocket = beast::websocket;
 namespace net = boost::asio;
 namespace ssl = boost::asio::ssl;
 using tcp = boost::asio::ip::tcp;
+
+constexpr int MAX_READ_BUFFER = 16 * 1024 * 1024;
+constexpr int MAX_WRITE_BUFFER = 1024 * 1024;
 
 class WebSocketClient {
 public:
@@ -59,6 +63,13 @@ private:
     std::string port_;
     std::string uri_;
     HeartbeatManager heartbeat_manager_;
+
+    // 消息队列相关成员
+    bool isWriting_ = false; // 标记是否有正在进行的写操作
+    std::queue<std::vector<uint8_t>> sendQueue_;
+    std::mutex sendMutex_;
+
+    void ProcessSendQueue(); // 处理发送队列
 
     void SendHeartbeat(const std::vector<uint8_t>& message);
 

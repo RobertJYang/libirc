@@ -73,7 +73,7 @@ public:
     int SetBootOption(BootOption option);
     int PowerControl(PowerControlOption option);
 
-    int OpenVmm(std::string& filePath, MountType type);
+    int OpenVmm(const std::string& filePath, MountType type);
     int CloseVmm();
 
 protected:

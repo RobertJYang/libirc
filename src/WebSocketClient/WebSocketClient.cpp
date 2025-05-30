@@ -34,8 +34,8 @@ void WebSocketClient::Connect(std::string host, std::string port, std::string ur
         beast::error_code ec{
             static_cast<int>(::ERR_get_error()),
             net::error::get_ssl_category()};
-            on_error(std::runtime_error("SSL_set_tlsext_host_name failed: " + ec.message()));
-            return;
+        on_error(std::runtime_error("SSL_set_tlsext_host_name failed: " + ec.message()));
+        return;
     }
 
     host_ = host;
@@ -66,7 +66,44 @@ void WebSocketClient::Disconnect() {
 }
 
 void WebSocketClient::Send(const std::vector<uint8_t>& binary_data) {
-    ws_->async_write(net::buffer(binary_data), beast::bind_front_handler(&WebSocketClient::on_write, this));
+    {
+        std::lock_guard<std::mutex> lock(sendMutex_);
+        sendQueue_.push(binary_data);
+    }
+
+    // 如果当前没有正在进行的写操作，则启动队列处理
+    {
+        std::lock_guard<std::mutex> lock(sendMutex_);
+        if (!isWriting_) {
+            isWriting_ = true;
+
+            // 延迟调用 ProcessSendQueue，避免递归调用
+            net::post(io_context_, [this]() {
+                ProcessSendQueue();
+            });
+        }
+    }
+}
+
+void WebSocketClient::ProcessSendQueue() {
+    std::shared_ptr<std::vector<uint8_t>> data;
+
+    {
+        std::unique_lock<std::mutex> lock(sendMutex_);
+        if (sendQueue_.empty()) {
+            isWriting_ = false; // 如果队列为空，重置写操作标志
+            return;
+        }
+
+        data = std::make_shared<std::vector<uint8_t>>(std::move(sendQueue_.front()));
+        sendQueue_.pop();
+    }
+
+    // 启动第一个异步写操作
+    ws_->async_write(net::buffer(*data),
+    [this, data](const boost::system::error_code& ec, std::size_t bytes_transferred) {
+        on_write(ec, bytes_transferred);
+    });
 }
 
 void WebSocketClient::Run() {
@@ -130,6 +167,9 @@ void WebSocketClient::on_ssl_handshake(const boost::system::error_code& ec) {
         [](websocket::request_type& req) {
             req.set(http::field::user_agent, std::string(BOOST_BEAST_VERSION_STRING) + " websocket-client-async-ssl");
         }));
+    ws_->read_message_max(MAX_READ_BUFFER);
+    ws_->write_buffer_bytes(MAX_WRITE_BUFFER);
+
     ws_->async_handshake(host_, uri_, beast::bind_front_handler(&WebSocketClient::on_handshake, this));
 }
 
@@ -168,7 +208,17 @@ void WebSocketClient::on_read(const boost::system::error_code& ec, std::size_t) 
 void WebSocketClient::on_write(beast::error_code ec, std::size_t bytes_transferred) {
     if (ec) {
         on_error(std::runtime_error("Write failed: " + ec.message()));
+        {
+            std::lock_guard<std::mutex> lock(sendMutex_);
+            isWriting_ = false; // 写操作失败时重置标志
+        }
+        return;
     }
+
+    // 延迟调用 ProcessSendQueue，避免递归调用
+    net::post(io_context_, [this]() {
+        ProcessSendQueue();
+    });
 }
 
 void WebSocketClient::on_close(const websocket::close_reason& cr) {

@@ -118,8 +118,6 @@ void handleOpenVmm(KvmClient& kvmClient) {
     std::cout << "=============================\n"
         << "Enter mount type: \n"
         << "0: IsoImage\n"
-        << "1: File\n"
-        << "2: Folder\n"
         << "=============================\n"
         << "Enter your choice: ";
     int mountTypeInput;
