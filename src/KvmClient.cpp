@@ -24,6 +24,7 @@ KvmClient::KvmClient() {
 }
 
 KvmClient::~KvmClient() {
+    DeleteCharArray(token_);
     StopHeartbeat();
     Disconnect();
 }
@@ -164,7 +165,6 @@ int KvmClient::CloseKvm() {
         PackData pack_data;
         Send(pack_data.DisconnectKvm());
         StopHeartbeat();
-        Disconnect();
     } catch (const std::exception& e) {
         LogMessage(std::string("Exception in CloseKvm: ") + e.what());
         if (errorHandler_) {
@@ -178,15 +178,15 @@ int KvmClient::CloseKvm() {
     return E_OK;
 }
 
-int KvmClient::OpenVmm(std::string& filePath, MountType type) {
+int KvmClient::OpenVmm(const std::string& filePath, MountType type) {
     if (!isConnected_) {
         LogMessage("OpenVmm: Not connected to KVM.");
         return E_NOT_CONNECTED;
     }
 
     if (type != MountType::IsoImage) {
-        LogMessage("OpenVmm: Not supported mount type.");
-        return E_ERR;
+        LogMessage("OpenVmm: Invalid mount type.");
+        return E_INVALID_PARAM;
     }
 
     FileType fileType = GetFileType(filePath);

@@ -3,6 +3,10 @@ All notable changes to this project will be documented in this file.
 
 ## 2025.5.30
 ### Add
+- 支持虚拟媒体挂载时scsi命令的处理
+
+## 2025.5.30
+### Add
 - 支持虚拟媒体连接和创建设备
 
 ## 2025.5.23
